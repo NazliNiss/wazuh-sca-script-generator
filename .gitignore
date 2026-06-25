@@ -1,0 +1,11 @@
+config.json
+.env
+__pycache__/
+*.pyc
+.venv/
+venv/
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+script_execution_log_*.json

@@ -1,0 +1,34 @@
+{
+  "gemini_api": {
+    "keys": [
+      "YOUR_GEMINI_API_KEY_HERE"
+    ],
+    "model": "gemini-2.0-flash",
+    "timeout": 60,
+    "max_retries_per_key": 3,
+    "retry_delay": 5,
+    "rate_limit_errors": [
+      "429",
+      "quota exceeded",
+      "rate limit",
+      "too many requests"
+    ]
+  },
+  "wazuh_urls": {
+    "base_url": "https://raw.githubusercontent.com/wazuh/wazuh/refs/heads/main/ruleset/sca",
+    "windows": "https://raw.githubusercontent.com/wazuh/wazuh/refs/heads/main/ruleset/sca/windows/cis_win2025.yml",
+    "rhel": "https://raw.githubusercontent.com/wazuh/wazuh/refs/heads/main/ruleset/sca/rhel/10/cis_rhel10_linux.yml",
+    "debian": "https://raw.githubusercontent.com/wazuh/wazuh/refs/heads/main/ruleset/sca/debian/cis_debian12.yml"
+  },
+  "cache": {
+    "enabled": true,
+    "file": "generated_scripts_cache.json"
+  },
+  "compliance_filters": [
+    "pci_dss",
+    "gdpr",
+    "iso_27001",
+    "soc_2",
+    "hipaa"
+  ]
+}

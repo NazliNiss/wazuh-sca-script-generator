@@ -1,0 +1,239 @@
+{
+  "name": "My workflow",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "74817076-99e4-4eaf-ab23-41eddfe58325",
+      "name": "Start",
+      "type": "n8n-nodes-base.start",
+      "typeVersion": 1,
+      "position": [
+        220,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://raw.githubusercontent.com/wazuh/wazuh/refs/heads/main/ruleset/sca/windows/cis_win2025.yml",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "text"
+            }
+          }
+        }
+      },
+      "id": "f8048105-b54f-458f-a6ee-51dce6eaad3f",
+      "name": "HTTP Request - Windows",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [
+        520,
+        20
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://raw.githubusercontent.com/wazuh/wazuh/refs/heads/main/ruleset/sca/rhel/10/cis_rhel10_linux.yml",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "text"
+            }
+          }
+        }
+      },
+      "id": "6a235f0e-4a08-4421-9e8f-8dea0add3c99",
+      "name": "HTTP Request - RHEL",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [
+        520,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://raw.githubusercontent.com/wazuh/wazuh/refs/heads/main/ruleset/sca/debian/cis_debian12.yml",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "text"
+            }
+          }
+        }
+      },
+      "id": "57cfbad2-ca53-4fc8-9b7a-5f6362e9a665",
+      "name": "HTTP Request - Debian",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [
+        520,
+        380
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// n8n JavaScript Code Node - YAML Parser ve Compliance Filter\n\n// Input verilerini al (HTTP Request node'larından gelen)\nconst inputData = $input.all();\n\n// Wanted compliance types\nconst wantedCompliances = [\"pci_dss\", \"gdpr\", \"iso_27001\", \"soc_2\", \"hipaa\"];\n\n// Normalization function\nfunction normalizeKey(key) {\n    return key.toLowerCase().replace(/-/g, \"_\");\n}\n\n// Check if compliance matches wanted types\nfunction matchesWanted(key) {\n    const normKey = normalizeKey(key);\n    return wantedCompliances.some(wk => normKey.startsWith(wk));\n}\n\n// Simple YAML parser for our specific use case\nfunction parseYamlContent(yamlText, sourceUrl) {\n    const lines = yamlText.split('\\n');\n    const checks = [];\n    let currentCheck = null;\n    let complianceList = [];\n    let inCompliance = false;\n    \n    for (const line of lines) {\n        const trimmedLine = line.trim();\n        \n        if (!trimmedLine || trimmedLine.startsWith('#')) {\n            continue;\n        }\n        \n        if (trimmedLine.startsWith('- id:')) {\n            // Save previous check\n            if (currentCheck && complianceList.length > 0) {\n                // Filter wanted compliances\n                const filtered = complianceList.filter(c => {\n                    if (typeof c === 'object' && c !== null) {\n                        return Object.keys(c).some(key => matchesWanted(key));\n                    }\n                    return false;\n                });\n                \n                if (filtered.length > 0) {\n                    currentCheck.compliance = filtered;\n                    checks.push(currentCheck);\n                }\n            }\n            \n            // Start new check\n            const idValue = trimmedLine.split(':', 2)[1].trim();\n            currentCheck = { id: idValue };\n            complianceList = [];\n            inCompliance = false;\n        }\n        else if (trimmedLine.startsWith('title:') && currentCheck) {\n            const titleValue = trimmedLine.split(':', 2)[1].trim();\n            currentCheck.title = titleValue;\n        }\n        else if (trimmedLine.startsWith('compliance:')) {\n            inCompliance = true;\n        }\n        else if (inCompliance && trimmedLine.startsWith('- ') && trimmedLine.includes(':')) {\n            const item = trimmedLine.substring(2).trim();\n            if (item.includes(':')) {\n                const parts = item.split(':', 2);\n                const key = parts[0].trim();\n                const value = parts[1].trim();\n                const complianceItem = {};\n                complianceItem[key] = value;\n                complianceList.push(complianceItem);\n            }\n        }\n    }\n    \n    // Save last check\n    if (currentCheck && complianceList.length > 0) {\n        const filtered = complianceList.filter(c => {\n            if (typeof c === 'object' && c !== null) {\n                return Object.keys(c).some(key => matchesWanted(key));\n            }\n            return false;\n        });\n        \n        if (filtered.length > 0) {\n            currentCheck.compliance = filtered;\n            checks.push(currentCheck);\n        }\n    }\n    \n    return checks;\n}\n\n// Process all input data\nconst results = {};\n\nfor (const item of inputData) {\n    try {\n        // HTTP Request node'larından gelen veri\n        const content = item.json.data || item.json.body || '';\n        \n        // URL'yi node name'den çıkar\n        let url = 'unknown';\n        if (item.node === 'HTTP Request - Windows') {\n            url = 'https://raw.githubusercontent.com/wazuh/wazuh/refs/heads/main/ruleset/sca/windows/cis_win2025.yml';\n        } else if (item.node === 'HTTP Request - RHEL') {\n            url = 'https://raw.githubusercontent.com/wazuh/wazuh/refs/heads/main/ruleset/sca/rhel/10/cis_rhel10_linux.yml';\n        } else if (item.node === 'HTTP Request - Debian') {\n            url = 'https://raw.githubusercontent.com/wazuh/wazuh/refs/heads/main/ruleset/sca/debian/cis_debian12.yml';\n        }\n        \n        if (content) {\n            const checks = parseYamlContent(content, url);\n            results[url] = checks;\n        } else {\n            results[url] = [];\n            results[url + '_error'] = 'No content received';\n        }\n    } catch (error) {\n        const url = item.node || 'unknown';\n        results[url] = [];\n        results[url + '_error'] = error.message;\n    }\n}\n\n// Return results\nreturn [{ \n    json: {\n        timestamp: new Date().toISOString(),\n        total_urls: Object.keys(results).filter(k => !k.endsWith('_error')).length,\n        results: results\n    }\n}];"
+      },
+      "id": "ef51e616-2f75-4f54-b9ab-7eeb9d0f514d",
+      "name": "Process YAML Data",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        800,
+        200
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "d92c3671-fa1f-4208-93bc-985f32789d35",
+      "name": "Output Results",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1000,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// main.py ile uyumlu prompt üretimi (tek dil, kurallar, check JSON)\nconst inputData = $input.all();\nconst results = [];\n\nfunction determineScriptLanguageFromUrl(url) {\n  const lower = (url || '').toLowerCase();\n  if (lower.includes('win2025')) return 'PowerShell';\n  if (lower.includes('rhel') || lower.includes('debian')) return 'Bash';\n  return 'Bash';\n}\n\nfunction determineOsType(scriptLanguage) {\n  return (scriptLanguage || '').toLowerCase() === 'powershell' ? 'Windows' : 'Linux';\n}\n\nfor (const item of inputData) {\n  const data = item.json || {};\n  const res = data.results || {};\n\n  for (const [url, checks] of Object.entries(res)) {\n    if (!Array.isArray(checks)) continue;\n\n    const scriptLanguage = determineScriptLanguageFromUrl(url);\n    const osType = determineOsType(scriptLanguage);\n\n    checks.forEach((check, index) => {\n      const checkJson = JSON.stringify(check, null, 2);\n      const prompt = `Aşağıdaki Wazuh SCA kontrol tanımına göre, denetimi gerçekleştiren ve uygunsuzluğu tespit ederse düzeltmeyi idempotent bir şekilde uygulayan bir ${scriptLanguage} script'i üret.\nKurallar:\n- Sadece çalıştırılabilir ${scriptLanguage} script içeriğini ver (açıklama metni koyma).\n- Script idempotent olmalı (tekrar çalıştırıldığında güvenli).\n- Her adımda hataları kontrol et ve anlamlı çıkış kodları kullan.\n- Yapılandırma değişikliği gerekiyorsa önce mevcut durumu kontrol et, gerekirse uygula.\n- Gerekli olduğunda yedek al.\n\nSCA Kontrol Tanımı (JSON):\n${checkJson}\n`;\n\n      results.push({\n        json: {\n          url,\n          index,\n          os_type: osType,\n          script_language: scriptLanguage,\n          check_id: check.id,\n          title: check.title,\n          prompt,\n          timestamp: new Date().toISOString()\n        }\n      });\n    });\n  }\n}\n\nreturn results;"
+      },
+      "id": "11db5fd7-7f8b-42d1-a9d1-1dfb1dd9654d",
+      "name": "Prepare LLM Prompts",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1200,
+        200
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Start": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request - Windows",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "HTTP Request - RHEL",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "HTTP Request - Debian",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request - Windows": {
+      "main": [
+        [
+          {
+            "node": "Process YAML Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request - RHEL": {
+      "main": [
+        [
+          {
+            "node": "Process YAML Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request - Debian": {
+      "main": [
+        [
+          {
+            "node": "Process YAML Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Process YAML Data": {
+      "main": [
+        [
+          {
+            "node": "Output Results",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Output Results": {
+      "main": [
+        [
+          {
+            "node": "Prepare LLM Prompts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare LLM Prompts": {
+      "main": [
+        []
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "06570bd7-9bba-4355-82d7-a44885b8742c",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "16eedb476666af15edbb1811e9e402630edd78cb278e805ba64d0325723a9d9f"
+  },
+  "id": "2ZC1kQqzZLSOf3mI",
+  "tags": [
+    {
+      "name": "compliance",
+      "id": "XPST29G3LLLh6eLq",
+      "createdAt": "2025-08-10T06:16:18.180Z",
+      "updatedAt": "2025-08-10T06:16:18.180Z"
+    },
+    {
+      "name": "wazuh",
+      "id": "44b4LX72O9qDFsVg",
+      "createdAt": "2025-08-10T06:16:18.190Z",
+      "updatedAt": "2025-08-10T06:16:18.190Z"
+    },
+    {
+      "name": "llm",
+      "id": "WpgZ4nxsJmRd7u5a",
+      "createdAt": "2025-08-10T07:12:12.066Z",
+      "updatedAt": "2025-08-10T07:12:12.066Z"
+    },
+    {
+      "name": "script-generation",
+      "id": "Lb8TePdOSyYCbxFi",
+      "createdAt": "2025-08-10T07:12:12.077Z",
+      "updatedAt": "2025-08-10T07:12:12.077Z"
+    },
+    {
+      "name": "gpt-analysis",
+      "id": "aGqNdYeDllRP8WLs",
+      "createdAt": "2025-08-10T07:53:37.030Z",
+      "updatedAt": "2025-08-10T07:53:37.030Z"
+    }
+  ]
+}

@@ -1,0 +1,26 @@
+flowchart TD
+    A[main fonksiyonu başlar] --> B[ConfigManager - config.json yükle]
+    B --> C[GetResponseAndHandle - SCA kontrollerini al]
+    C --> D[URL'lerden YAML verilerini çek]
+    D --> E[Compliance filtreleme uygula]
+    E --> F[sca_checks.json kaydet]
+    F --> G[MakePromptAllResponses - Prompt'ları oluştur]
+    G --> H[Her check için script prompts hazırla]
+    H --> I[generation_prompts.json kaydet]
+    I --> J[GenerateScriptCodeFromPrompts - Script üret]
+    J --> K{Cache'de var mı?}
+    K -->|Evet| L[Cache'den al]
+    K -->|Hayır| M[Gemini API'ye gönder]
+    M --> N[Multiple API key denemesi]
+    N --> O[Script yanıtını al]
+    O --> P[Cache'e kaydet]
+    L --> Q[Sonuçları birleştir]
+    P --> Q
+    Q --> R[final_scripts_output.json kaydet]
+    R --> S[Özet bilgileri göster]
+    S --> T[Program biter]
+
+    style A fill:#f0f8ff,stroke:#333,stroke-width:2px,color:#000
+    style T fill:#f0fff0,stroke:#333,stroke-width:2px,color:#000
+    style K fill:#fffacd,stroke:#333,stroke-width:2px,color:#000
+    style M fill:#ffe4e1,stroke:#333,stroke-width:2px,color:#000
