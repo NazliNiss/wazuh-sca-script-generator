@@ -1,0 +1,7 @@
+*.md text eol=lf encoding=UTF-8
+*.py text eol=lf encoding=UTF-8
+*.json text eol=lf encoding=UTF-8
+*.txt text eol=lf encoding=UTF-8
+*.mmd text eol=lf encoding=UTF-8
+*.csv text eol=lf
+*.png binary
